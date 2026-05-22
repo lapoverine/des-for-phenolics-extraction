@@ -43,3 +43,86 @@ The dataset will exclude studies that use only conventional non-DES solvents, st
 | `extraction_result_unit` | Required | Unit of the extraction result | string, e.g. `mg GAE/g DW`, `mg/g`, `µg/g` |
 | `analytical_method` | Required | Method used to measure phenolic content | controlled string, e.g. `Folin-Ciocalteu`, `HPLC`, `LC-MS`, `UV-Vis` |
 | `notes` | Optional | Additional comments, ambiguity, or extraction details | string / null |
+
+## Source Landscape Map
+
+```mermaid
+flowchart TD
+    T["Target dataset:<br/>DES systems for phenolic compound extraction<br/>One row = one reported extraction result from one experiment"]
+
+    subgraph D["1. Source discovery layer"]
+        SP["Search platforms<br/>Examples: Google Scholar, Scopus, Web of Science, Semantic Scholar, Crossref<br/>Source type: discovery tool<br/>Priority: discovery<br/>Use: find candidate literature"]
+        RV["Review papers<br/>Examples: reviews on DES extraction, natural DES, green extraction methods<br/>Source type: review article<br/>Priority: medium<br/>Use: find primary experimental studies"]
+    end
+
+    subgraph P["2. Primary data sources"]
+        PA["Primary research articles<br/>Source type: research paper<br/>Priority: high<br/>Use: experimental context, methods, conditions, interpretation"]
+        SF["Supplementary files<br/>Examples: XLSX, CSV, PDF tables<br/>Source type: supplementary data<br/>Priority: very high<br/>Use: numerical extraction results and detailed tables"]
+    end
+
+    subgraph S["3. Supporting sources"]
+        CDB["Chemical databases<br/>Examples: PubChem, ChemSpider<br/>Source type: database / API<br/>Priority: supporting<br/>Use: normalize DES components and target compounds"]
+        META["Metadata sources<br/>Examples: Crossref, publisher pages<br/>Source type: metadata source<br/>Priority: supporting<br/>Use: DOI, publication year, journal, article metadata"]
+        SEC["GitHub / Kaggle / ready-made datasets<br/>Source type: secondary dataset<br/>Priority: low<br/>Use: only if provenance is clear"]
+    end
+
+    SP --> RV
+    SP --> PA
+    RV --> PA
+    PA --> SF
+
+    PA --> SCR["4. Screening by inclusion and exclusion criteria"]
+    SF --> SCR
+    SEC --> SCR
+
+    SCR --> INC["Included records<br/>DES composition reported<br/>component molar ratio reported<br/>plant material or byproduct reported<br/>extraction method reported<br/>temperature reported<br/>extraction time reported<br/>solid-liquid ratio reported<br/>quantitative phenolic result reported<br/>measurement unit reported"]
+
+    SCR --> EXC["Excluded records<br/>non-DES solvent only<br/>non-phenolic target only<br/>review without original experimental data<br/>purely computational study<br/>missing DES ratio<br/>missing extraction conditions<br/>missing quantitative result<br/>missing or unclear units<br/>antioxidant activity only"]
+
+    INC --> EXT["5. Data extraction"]
+
+    EXT --> DES["DES composition fields<br/>component_1_name<br/>component_2_name<br/>component_3_name<br/>component_1_molar_ratio<br/>component_2_molar_ratio<br/>component_3_molar_ratio<br/>water_content_percent"]
+
+    EXT --> MAT["Plant matrix fields<br/>source_material<br/>plant_part<br/>food-processing byproduct type"]
+
+    EXT --> COND["Extraction condition fields<br/>extraction_method<br/>temperature_C<br/>extraction_time_min<br/>solid_liquid_ratio<br/>pH"]
+
+    EXT --> RES["Extraction result fields<br/>target_type<br/>target_compound<br/>extraction_result_value<br/>extraction_result_unit<br/>analytical_method"]
+
+    CDB --> NORM["6. Normalization and enrichment"]
+    META --> NORM
+    DES --> NORM
+    RES --> NORM
+
+    NORM --> N1["Chemical normalization<br/>standardized component names<br/>SMILES<br/>InChIKey<br/>molecular formula<br/>molar mass"]
+
+    NORM --> N2["Source normalization<br/>source_id<br/>DOI<br/>publication_year<br/>source type<br/>provenance level"]
+
+    NORM --> N3["Result normalization<br/>controlled target_type<br/>controlled analytical_method<br/>unit checking<br/>dry weight / fresh weight basis checking"]
+
+    MAT --> VAL["7. Validation and harmonization"]
+    COND --> VAL
+    N1 --> VAL
+    N2 --> VAL
+    N3 --> VAL
+
+    VAL --> OVER["Expected overlaps<br/>same articles found in several search platforms<br/>reviews cite the same primary studies<br/>supplementary files duplicate or expand article tables<br/>PubChem and ChemSpider overlap in chemical identifiers<br/>secondary datasets may reuse literature values"]
+
+    VAL --> GAP["Coverage gaps and risks<br/>missing DES molar ratios<br/>unclear water-content basis<br/>incompatible result units<br/>dry weight vs fresh weight unclear<br/>only figures without tables<br/>vague target definition<br/>inconsistent plant material names<br/>antioxidant activity reported without phenolic content"]
+
+    OVER --> FINAL["Final structured dataset"]
+    GAP --> FINAL
+
+    FINAL --> FIELDS["Final record structure<br/>record_id<br/>source_id<br/>doi<br/>publication_year<br/>des_id<br/>DES composition<br/>plant material<br/>extraction conditions<br/>phenolic target<br/>quantitative extraction result<br/>analytical method<br/>notes"]
+```
+
+## Source Summary Table
+
+| Source group | Source type | Access method | Record unit | Available fields | Provenance level | Priority | Main risk |
+|---|---|---|---|---|---|---|---|
+| Primary research articles | Research paper | Manual search / publisher website | Extraction experiment | DES composition, matrix, conditions, result, method | Primary | High | Values may be in text or figures |
+| Supplementary files | XLSX / CSV / PDF tables | Download from article page | Extraction experiment / table row | Numerical results, conditions, ratios | Primary / article-linked | Very high | Messy format, missing metadata |
+| Review papers | Review article | Search platforms / publisher website | Cited source | Candidate articles, topic overview | Secondary | Medium | No original extractable data |
+| Search platforms | Discovery tool | Web search | Article metadata | Title, DOI, abstract, links | Discovery only | Discovery | Duplicate records, incomplete indexing |
+| Chemical databases | Database / API | API / manual lookup | Chemical compound | SMILES, InChIKey, formula, molar mass | Supporting | Supporting | Does not contain extraction results |
+| GitHub / Kaggle | Secondary dataset | Repository / dataset download | Dataset row | Possibly processed extraction data | Secondary / unclear | Low | Weak provenance, possible copied data |
